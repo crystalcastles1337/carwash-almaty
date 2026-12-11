@@ -11,8 +11,8 @@ export const siteConfig = {
   },
 
   supabase: {
-    url: "ВАШ_SUPABASE_URL",
-    anonKey: "ВАШ_SUPABASE_ANON_KEY"
+    url: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
+    anonKey: "https://grtoenitrayndfqxesmj.supabase.co/rest/v1/"
   },
 
   authUsers: [
