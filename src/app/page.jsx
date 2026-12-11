@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Droplets, Clock, ShieldCheck, CheckCircle2, Calendar,
   Phone, User, MapPin, Star, Building2, Car, Sparkles,
-  Send, MessageCircle, Camera, ChevronRight, Lock
+  Send, MessageCircle, Camera, ChevronRight, Lock, Loader2
 } from "lucide-react";
 import { siteConfig } from "../../config";
 
@@ -40,6 +40,7 @@ export default function HomePage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [submittedBooking, setSubmittedBooking] = useState(null);
 
   useEffect(() => {
@@ -59,16 +60,18 @@ export default function HomePage() {
     return { chosen, totalPrice, totalDuration };
   }, [selectedIds]);
 
-  const handleBookingSubmit = (e) => {
+  const handleBookingSubmit = async (e) => {
     e.preventDefault();
     if (selectedIds.length === 0) return alert("Выберите хотя бы одну услугу.");
     if (!name.trim() || !phone.trim()) return alert("Укажите имя и телефон.");
+
+    setSubmitting(true);
 
     const newBooking = {
       id: "BK-" + Math.floor(1000 + Math.random() * 9000),
       createdAt: new Date().toISOString(),
       clientType,
-      companyName: clientType === "corporate" ? companyName : "",
+      companyName: clientType === "corporate" ? companyName.trim() : "",
       name: name.trim(),
       phone: phone.trim(),
       date,
@@ -79,10 +82,40 @@ export default function HomePage() {
       status: "new",
     };
 
-    const existing = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
-    localStorage.setItem("carwash_bookings", JSON.stringify([newBooking, ...existing]));
+    try {
+      const isSupabaseConfigured =
+        siteConfig.supabase?.url &&
+        !siteConfig.supabase.url.includes("ВАШ_PROJECT_ID") &&
+        siteConfig.supabase?.anonKey &&
+        !siteConfig.supabase.anonKey.includes("ВАШ_ANON");
 
-    setSubmittedBooking(newBooking);
+      if (isSupabaseConfigured) {
+        const res = await fetch(`${siteConfig.supabase.url}/rest/v1/bookings`, {
+          method: "POST",
+          headers: {
+            apikey: siteConfig.supabase.anonKey,
+            Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify(newBooking),
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || "Ошибка сохранения в облако");
+        }
+      } else {
+        const existing = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
+        localStorage.setItem("carwash_bookings", JSON.stringify([newBooking, ...existing]));
+      }
+
+      setSubmittedBooking(newBooking);
+    } catch (err) {
+      alert("Не удалось отправить заявку: " + err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -465,9 +498,11 @@ export default function HomePage() {
                 </div>
                 <button
                   type="submit"
-                  className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition shadow-lg shadow-sky-500/20"
+                  disabled={submitting}
+                  className="inline-flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition shadow-lg shadow-sky-500/20"
                 >
-                  Подтвердить запись
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting ? "Отправка..." : "Подтвердить запись"}
                 </button>
               </div>
             </form>

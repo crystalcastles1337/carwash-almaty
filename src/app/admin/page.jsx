@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
   Search, PhoneCall, CheckCircle, XCircle, Edit3, Trash2,
-  LogOut, ArrowLeft, Shield, DollarSign, Calendar, Clock
+  LogOut, ArrowLeft, Shield, DollarSign, Calendar, Clock, RefreshCw
 } from "lucide-react";
 import { siteConfig } from "../../../config";
 
@@ -22,22 +22,50 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState("");
 
   const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingBooking, setEditingBooking] = useState(null);
 
+  const isSupabaseConfigured =
+    siteConfig.supabase?.url &&
+    !siteConfig.supabase.url.includes("ВАШ_PROJECT_ID") &&
+    siteConfig.supabase?.anonKey &&
+    !siteConfig.supabase.anonKey.includes("ВАШ_ANON");
+
+  const fetchBookings = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (isSupabaseConfigured) {
+        const res = await fetch(
+          `${siteConfig.supabase.url}/rest/v1/bookings?select=*&order=createdAt.desc`,
+          {
+            headers: {
+              apikey: siteConfig.supabase.anonKey,
+              Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+            },
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setBookings(data);
+        }
+      } else {
+        const saved = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
+        setBookings(saved);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, [isSupabaseConfigured]);
+
   useEffect(() => {
     const savedUser = sessionStorage.getItem("carwash_admin_user");
     if (savedUser) setUser(JSON.parse(savedUser));
-
-    const savedBookings = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
-    setBookings(savedBookings);
-  }, []);
-
-  const saveBookings = (updated) => {
-    setBookings(updated);
-    localStorage.setItem("carwash_bookings", JSON.stringify(updated));
-  };
+    fetchBookings();
+  }, [fetchBookings]);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -58,21 +86,70 @@ export default function AdminPage() {
     sessionStorage.removeItem("carwash_admin_user");
   };
 
-  const updateStatus = (id, newStatus) => {
+  const updateStatus = async (id, newStatus) => {
     const updated = bookings.map((b) => (b.id === id ? { ...b, status: newStatus } : b));
-    saveBookings(updated);
+    setBookings(updated);
+
+    if (isSupabaseConfigured) {
+      await fetch(`${siteConfig.supabase.url}/rest/v1/bookings?id=eq.${id}`, {
+        method: "PATCH",
+        headers: {
+          apikey: siteConfig.supabase.anonKey,
+          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+    } else {
+      localStorage.setItem("carwash_bookings", JSON.stringify(updated));
+    }
   };
 
-  const deleteBooking = (id) => {
+  const deleteBooking = async (id) => {
     if (user?.role !== "owner") return;
     if (!confirm("Удалить запись безвозвратно?")) return;
-    saveBookings(bookings.filter((b) => b.id !== id));
+
+    const updated = bookings.filter((b) => b.id !== id);
+    setBookings(updated);
+
+    if (isSupabaseConfigured) {
+      await fetch(`${siteConfig.supabase.url}/rest/v1/bookings?id=eq.${id}`, {
+        method: "DELETE",
+        headers: {
+          apikey: siteConfig.supabase.anonKey,
+          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+        },
+      });
+    } else {
+      localStorage.setItem("carwash_bookings", JSON.stringify(updated));
+    }
   };
 
-  const handleEditSave = (e) => {
+  const handleEditSave = async (e) => {
     e.preventDefault();
     const updated = bookings.map((b) => (b.id === editingBooking.id ? editingBooking : b));
-    saveBookings(updated);
+    setBookings(updated);
+
+    if (isSupabaseConfigured) {
+      await fetch(`${siteConfig.supabase.url}/rest/v1/bookings?id=eq.${editingBooking.id}`, {
+        method: "PATCH",
+        headers: {
+          apikey: siteConfig.supabase.anonKey,
+          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: editingBooking.name,
+          phone: editingBooking.phone,
+          date: editingBooking.date,
+          time: editingBooking.time,
+          status: editingBooking.status,
+        }),
+      });
+    } else {
+      localStorage.setItem("carwash_bookings", JSON.stringify(updated));
+    }
+
     setEditingBooking(null);
   };
 
@@ -92,7 +169,7 @@ export default function AdminPage() {
   const stats = useMemo(() => {
     const activeRevenue = bookings
       .filter((b) => b.status === "confirmed" || b.status === "completed")
-      .reduce((sum, b) => sum + b.totalPrice, 0);
+      .reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
     return {
       total: bookings.length,
       newCount: bookings.filter((b) => b.status === "new").length,
@@ -165,7 +242,12 @@ export default function AdminPage() {
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div>
-              <h1 className="font-bold text-white text-base">{siteConfig.brand.name} — CRM</h1>
+              <h1 className="font-bold text-white text-base flex items-center gap-2">
+                {siteConfig.brand.name} — CRM
+                <span className={`text-[10px] px-2 py-0.5 rounded-full ${isSupabaseConfigured ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"}`}>
+                  {isSupabaseConfigured ? "Облако Supabase" : "Локальный режим"}
+                </span>
+              </h1>
               <span className="text-xs text-slate-400">
                 {user.name} • Роль:{" "}
                 <span className="text-sky-400 font-semibold uppercase">
@@ -175,12 +257,22 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <button
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-slate-300"
-          >
-            <LogOut className="w-3.5 h-3.5" /> Выйти
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchBookings}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-sky-400"
+              title="Обновить список"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Обновить
+            </button>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-slate-300"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Выйти
+            </button>
+          </div>
         </div>
       </header>
 
@@ -242,21 +334,22 @@ export default function AdminPage() {
         </div>
 
         {filteredBookings.length === 0 ? (
-          <div className="text-center py-16 bg-slate-900/50 border border-slate-800 rounded-2xl text-slate-400 text-sm">
-            Заявок по выбранным параметрам пока нет. Оформите тестовую запись на главной странице.
+          <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-12 text-center text-slate-400 text-sm">
+            {loading ? "Загрузка заявок..." : "Заявок по выбранным параметрам пока нет."}
           </div>
         ) : (
           <div className="space-y-4">
             {filteredBookings.map((b) => {
               const st = STATUS_MAP[b.status] || STATUS_MAP.new;
+              const servicesList = Array.isArray(b.services) ? b.services : [];
               return (
                 <div
                   key={b.id}
-                  className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+                  className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold text-slate-400">{b.id}</span>
+                      <span className="text-xs font-mono text-slate-400">{b.id}</span>
                       <span className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${st.color}`}>
                         {st.label}
                       </span>
@@ -276,17 +369,17 @@ export default function AdminPage() {
                         <PhoneCall className="w-3.5 h-3.5" /> {b.phone}
                       </a>
                       <span className="inline-flex items-center gap-1 text-slate-300">
-                        <Calendar className="w-3.5 h-3.5 text-slate-500" /> {b.date} в {b.time}
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" /> {b.date} в {b.time}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-slate-400 text-xs">
+                      <span className="inline-flex items-center gap-1 text-slate-400">
                         <Clock className="w-3.5 h-3.5" /> ~{b.totalDuration} мин
                       </span>
                     </div>
 
                     <div className="text-xs text-slate-400">
-                      Услуги: {b.services.map((s) => s.title).join(", ")} •{" "}
+                      Услуги: {servicesList.map((s) => s.title).join(", ")} •{" "}
                       <strong className="text-white">
-                        {b.totalPrice.toLocaleString()} {siteConfig.brand.currency}
+                        {Number(b.totalPrice || 0).toLocaleString()} {siteConfig.brand.currency}
                       </strong>
                     </div>
                   </div>
@@ -297,7 +390,7 @@ export default function AdminPage() {
                         onClick={() => updateStatus(b.id, "confirmed")}
                         className="inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl transition"
                       >
-                        <CheckCircle className="w-3.5 h-3.5" /> Позвонил — Согласовано
+                        <PhoneCall className="w-3.5 h-3.5" /> Позвонил — Согласовано
                       </button>
                     )}
 
@@ -346,15 +439,14 @@ export default function AdminPage() {
       </main>
 
       {editingBooking && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <form
             onSubmit={handleEditSave}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4"
+            className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md space-y-4"
           >
             <h3 className="font-bold text-lg text-white">
               Редактирование заявки {editingBooking.id}
             </h3>
-
             <div>
               <label className="block text-xs text-slate-400 mb-1">Имя клиента</label>
               <input
@@ -364,7 +456,6 @@ export default function AdminPage() {
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm"
               />
             </div>
-
             <div>
               <label className="block text-xs text-slate-400 mb-1">Телефон</label>
               <input
@@ -374,7 +465,6 @@ export default function AdminPage() {
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm"
               />
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Дата</label>
@@ -398,7 +488,6 @@ export default function AdminPage() {
                 </select>
               </div>
             </div>
-
             <div>
               <label className="block text-xs text-slate-400 mb-1">Статус</label>
               <select
@@ -412,7 +501,6 @@ export default function AdminPage() {
                 <option value="cancelled">Отменена</option>
               </select>
             </div>
-
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -423,7 +511,7 @@ export default function AdminPage() {
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm"
+                className="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm"
               >
                 Сохранить
               </button>

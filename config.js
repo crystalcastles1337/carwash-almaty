@@ -1,4 +1,10 @@
 export const siteConfig = {
+  // Настройки облачной базы данных Supabase
+  supabase: {
+    url: "https://grtoenitrayndfqxesmj.supabase.co",
+    anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
+  },
+
   brand: {
     name: "AQUA JET ALMATY",
     slogan: "Премиальный уход за вашим авто за 30 минут",
@@ -7,7 +13,7 @@ export const siteConfig = {
     workingHours: "Ежедневно с 08:00 до 23:00",
     currency: "₸",
     mapEmbedUrl:
-      "https://yandex.ru/map-widget/v1/?um=constructor%3A76.9286%2C43.2185&source=constructor",
+      "https://yandex.ru/map-widget/v1/?ll=76.928610%2C43.218330&z=15&pt=76.928610,43.218330,pm2rdm",
   },
 
   contacts: {
@@ -57,7 +63,7 @@ export const siteConfig = {
       price: 3000,
       durationMin: 20,
       category: "Быстро",
-      image: "https://images.unsplash.com/photo-1552930294-6b595f4c2974?auto=format&fit=crop&w=800&q=80",
+      image: "https://images.unsplash.com/photo-1605152276897-4f618f831968?auto=format&fit=crop&w=800&q=80",
     },
     {
       id: "interior-clean",
@@ -75,7 +81,7 @@ export const siteConfig = {
       price: 8000,
       durationMin: 45,
       category: "Защита",
-      image: "https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=800&q=80",
+      image: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=800&q=80",
     },
     {
       id: "engine-wash",
@@ -93,7 +99,7 @@ export const siteConfig = {
       price: 6000,
       durationMin: 40,
       category: "Салон",
-      image: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=800&q=80",
+      image: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=800&q=80",
     },
     {
       id: "corporate-fleet",
@@ -102,7 +108,7 @@ export const siteConfig = {
       price: 5500,
       durationMin: 35,
       category: "Для бизнеса",
-      image: "https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?auto=format&fit=crop&w=800&q=80",
+      image: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=800&q=80",
     },
   ],
 
