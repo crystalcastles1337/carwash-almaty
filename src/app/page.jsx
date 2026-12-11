@@ -1,141 +1,158 @@
-"use client";
+'use client';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform, useMotionValue, animate } from 'framer-motion';
+import { Droplets, Clock, ShieldCheck, CheckCircle2, Calendar, Phone, User, MapPin, Star, Building2, Car, Sparkles, Send, MessageCircle, Camera, ChevronRight, Lock, Loader2, Check } from 'lucide-react';
+import { siteConfig } from '../../config';
+const h = React.createElement;
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
-import Link from "next/link";
-import {
-  Droplets, Clock, ShieldCheck, CheckCircle2, Calendar,
-  Phone, User, MapPin, Star, Building2, Car, Sparkles,
-  Send, MessageCircle, Camera, ChevronRight, Lock, Loader2
-} from "lucide-react";
-import { siteConfig } from "../../config";
+function AnimatedNumber({ value }) {
+  const [displayValue, setDisplayValue] = useState(value);
+  const prevValue = useRef(value);
+  useEffect(() => {
+    const controls = animate(prevValue.current, value, {
+      duration: 0.45,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (latest) => setDisplayValue(Math.round(latest)),
+    });
+    prevValue.current = value;
+    return () => controls.stop();
+  }, [value]);
+  return h('span', { className: 'tabular-nums' }, displayValue.toLocaleString('ru-RU'));
+}
 
 function SafeImage({ src, alt, className }) {
   const [error, setError] = useState(false);
-
   if (error || !src) {
-    return (
-      <div className={`flex flex-col items-center justify-center bg-slate-800 text-slate-400 ${className}`}>
-        <Car className="w-10 h-10 mb-2 text-sky-500/60" />
-        <span className="text-xs font-medium">{siteConfig.brand.name}</span>
-      </div>
+    return h('div', { className: 'flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 to-[#090A0F] text-slate-400 ' + className },
+      h(Car, { className: 'w-10 h-10 mb-2 text-[#00E5FF]/50' }),
+      h('span', { className: 'text-[11px] uppercase tracking-widest text-slate-500' }, siteConfig.brand.name)
     );
   }
+  return h('img', { src, alt, onError: () => setError(true), className, loading: 'lazy' });
+}
 
-  return (
-    <img
-      src={src}
-      alt={alt}
-      onError={() => setError(true)}
-      className={className}
-      loading="lazy"
-    />
+function ServiceTiltCard({ service, isSelected, onToggle, currency }) {
+  const cardRef = useRef(null);
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [7, -7]), { stiffness: 260, damping: 22 });
+  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-7, 7]), { stiffness: 260, damping: 22 });
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
+    mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
+  };
+  return h(motion.div, {
+    variants: { hidden: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5 } } },
+    style: { perspective: 1000 }
+  },
+    h(motion.div, {
+      ref: cardRef,
+      onMouseMove: handleMouseMove,
+      onMouseLeave: () => { mouseX.set(0); mouseY.set(0); },
+      onClick: () => onToggle(service.id),
+      style: { rotateX, rotateY, transformStyle: 'preserve-3d' },
+      whileTap: { scale: 0.985 },
+      className: 'group relative cursor-pointer rounded-2xl border backdrop-blur-md transition-colors duration-300 flex flex-col h-full overflow-hidden ' + (isSelected ? 'bg-white/10 border-[#00E5FF] shadow-[0_0_30px_-5px_rgba(0,229,255,0.3)]' : 'bg-white/5 border-white/10 hover:border-white/25')
+    },
+      isSelected && h('div', { className: 'absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5FF] to-transparent z-20' }),
+      h('div', { className: 'h-40 relative overflow-hidden' },
+        h(SafeImage, { src: service.image, alt: service.title, className: 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-500' }),
+        h('div', { className: 'absolute inset-0 bg-gradient-to-t from-[#090A0F] via-[#090A0F]/20 to-transparent' }),
+        h('span', { className: 'absolute top-3 left-3 px-2.5 py-1 rounded-md text-[11px] font-semibold tracking-wider uppercase bg-[#090A0F]/80 text-slate-200 border border-white/10 backdrop-blur-md' }, service.category),
+        isSelected && h(motion.div, { initial: { scale: 0 }, animate: { scale: 1 }, className: 'absolute top-3 right-3 w-7 h-7 rounded-full bg-[#00E5FF] text-[#090A0F] flex items-center justify-center shadow-[0_0_15px_rgba(0,229,255,0.7)]' },
+          h(Check, { className: 'w-4 h-4 stroke-[3]' })
+        )
+      ),
+      h('div', { className: 'p-5 flex-1 flex flex-col justify-between' },
+        h('div', null,
+          h('h3', { className: 'font-bold text-white text-base tracking-tight leading-snug mb-2 group-hover:text-[#00E5FF] transition-colors' }, service.title),
+          h('p', { className: 'text-xs text-slate-400 leading-relaxed line-clamp-3 mb-5' }, service.description)
+        ),
+        h('div', { className: 'pt-3.5 border-t border-white/10 flex items-center justify-between' },
+          h('div', null,
+            h('span', { className: 'font-extrabold text-lg text-white tabular-nums tracking-tight' }, service.price.toLocaleString('ru-RU') + ' ' + currency),
+            h('span', { className: 'block text-[11px] text-slate-400 tabular-nums' }, '~ ' + service.durationMin + ' мин')
+          ),
+          h('span', { className: 'px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-wide transition-all ' + (isSelected ? 'bg-[#00E5FF] text-[#090A0F]' : 'bg-white/10 text-slate-200 border border-white/10') },
+            isSelected ? 'Выбрано' : '+ Выбрать'
+          )
+        )
+      )
+    )
   );
 }
 
 export default function HomePage() {
-  const [selectedIds, setSelectedIds] = useState(["complex-3phase"]);
-  const [clientType, setClientType] = useState("private");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [companyName, setCompanyName] = useState("");
+  const [selectedIds, setSelectedIds] = useState(['complex-3phase']);
+  const [clientType, setClientType] = useState('private');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedBooking, setSubmittedBooking] = useState(null);
-
-  // Занятые слоты на выбранную дату: { "10:00": 1, ... }
   const [bookedCounts, setBookedCounts] = useState({});
   const [loadingSlots, setLoadingSlots] = useState(false);
 
+  const { scrollYProgress, scrollY } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
+  const heroBgY = useTransform(scrollY, [0, 600], [0, 140]);
+  const heroGlowOpacity = useTransform(scrollY, [0, 500], [1, 0.25]);
+
   const baysCount = siteConfig.brand.baysCount || 1;
-  const isSupabaseConfigured =
-    siteConfig.supabase?.url &&
-    !siteConfig.supabase.url.includes("ВАШ_") &&
-    siteConfig.supabase?.anonKey &&
-    !siteConfig.supabase.anonKey.includes("ВАШ_");
+  const isSupabaseConfigured = siteConfig.supabase && siteConfig.supabase.url && !siteConfig.supabase.url.includes('ВАШ_') && siteConfig.supabase.anonKey && !siteConfig.supabase.anonKey.includes('ВАШ_');
 
-  useEffect(() => {
-    setDate(new Date().toISOString().split("T")[0]);
-  }, []);
+  useEffect(() => { setDate(new Date().toISOString().split('T')[0]); }, []);
 
-  // Загрузка занятых записей на выбранную дату
   const fetchBookedSlots = useCallback(async (selectedDate) => {
     if (!selectedDate) return;
     setLoadingSlots(true);
     try {
       let rows = [];
       if (isSupabaseConfigured) {
-        const query = `date=eq.${encodeURIComponent(selectedDate)}&status=neq.cancelled&select=time`;
-        const res = await fetch(`${siteConfig.supabase.url}/rest/v1/bookings?${query}`, {
-          headers: {
-            apikey: siteConfig.supabase.anonKey,
-            Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
-          },
+        const res = await fetch(siteConfig.supabase.url + '/rest/v1/bookings?date=eq.' + encodeURIComponent(selectedDate) + '&status=neq.cancelled&select=time', {
+          headers: { apikey: siteConfig.supabase.anonKey, Authorization: 'Bearer ' + siteConfig.supabase.anonKey },
         });
-        if (res.ok) {
-          rows = await res.json();
-        }
+        if (res.ok) rows = await res.json();
       } else {
-        const local = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
-        rows = local.filter((b) => b.date === selectedDate && b.status !== "cancelled");
+        const local = JSON.parse(localStorage.getItem('carwash_bookings') || '[]');
+        rows = local.filter((b) => b.date === selectedDate && b.status !== 'cancelled');
       }
-
       const counts = {};
-      rows.forEach((item) => {
-        if (item.time) {
-          counts[item.time] = (counts[item.time] || 0) + 1;
-        }
-      });
+      rows.forEach((item) => { if (item.time) counts[item.time] = (counts[item.time] || 0) + 1; });
       setBookedCounts(counts);
-
-      // Автоматически выбираем первый свободный слот, если текущий занят или не выбран
-      setTime((prevTime) => {
-        if (prevTime && (counts[prevTime] || 0) < baysCount) return prevTime;
-        const firstFree = siteConfig.timeSlots.find((s) => (counts[s] || 0) < baysCount);
-        return firstFree || "";
-      });
-    } catch (err) {
-      console.error("Ошибка загрузки расписания:", err);
-    } finally {
-      setLoadingSlots(false);
-    }
+      setTime((prev) => (prev && (counts[prev] || 0) < baysCount ? prev : siteConfig.timeSlots.find((s) => (counts[s] || 0) < baysCount) || ''));
+    } catch (e) { console.error(e); } finally { setLoadingSlots(false); }
   }, [isSupabaseConfigured, baysCount]);
 
-  useEffect(() => {
-    if (date) {
-      fetchBookedSlots(date);
-    }
-  }, [date, fetchBookedSlots]);
+  useEffect(() => { if (date) fetchBookedSlots(date); }, [date, fetchBookedSlots]);
 
-  const toggleService = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
+  const toggleService = (id) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
 
   const summary = useMemo(() => {
     const chosen = siteConfig.services.filter((s) => selectedIds.includes(s.id));
-    const totalPrice = chosen.reduce((sum, item) => sum + item.price, 0);
-    const totalDuration = chosen.reduce((sum, item) => sum + item.durationMin, 0);
-    return { chosen, totalPrice, totalDuration };
+    return {
+      chosen,
+      totalPrice: chosen.reduce((sum, i) => sum + i.price, 0),
+      totalDuration: chosen.reduce((sum, i) => sum + i.durationMin, 0),
+    };
   }, [selectedIds]);
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    if (selectedIds.length === 0) return alert("Выберите хотя бы одну услугу.");
-    if (!time) return alert("На выбранную дату все слоты заняты или не выбрано время.");
-    if ((bookedCounts[time] || 0) >= baysCount) {
-      return alert("Это время только что заняли. Пожалуйста, выберите другой свободный слот.");
-    }
-    if (!name.trim() || !phone.trim()) return alert("Укажите имя и телефон.");
-
+    if (selectedIds.length === 0) return alert('Выберите хотя бы одну услугу.');
+    if (!time) return alert('Нет свободных слотов на выбранную дату.');
+    if (!name.trim() || !phone.trim()) return alert('Укажите имя и телефон.');
     setIsSubmitting(true);
-
     const newBooking = {
-      id: "BK-" + Math.floor(1000 + Math.random() * 9000),
+      id: 'BK-' + Math.floor(1000 + Math.random() * 9000),
       createdAt: new Date().toISOString(),
       clientType,
-      companyName: clientType === "corporate" ? companyName.trim() : "",
+      companyName: clientType === 'corporate' ? companyName.trim() : '',
       name: name.trim(),
       phone: phone.trim(),
       date,
@@ -143,558 +160,263 @@ export default function HomePage() {
       services: summary.chosen.map((s) => ({ id: s.id, title: s.title, price: s.price })),
       totalPrice: summary.totalPrice,
       totalDuration: summary.totalDuration,
-      status: "new",
+      status: 'new',
     };
-
     try {
       if (isSupabaseConfigured) {
-        const res = await fetch(`${siteConfig.supabase.url}/rest/v1/bookings`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: siteConfig.supabase.anonKey,
-            Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
-            Prefer: "return=minimal",
-          },
+        const res = await fetch(siteConfig.supabase.url + '/rest/v1/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: siteConfig.supabase.anonKey, Authorization: 'Bearer ' + siteConfig.supabase.anonKey, Prefer: 'return=minimal' },
           body: JSON.stringify(newBooking),
         });
-
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(errText || "Ошибка сохранения в облако");
-        }
+        if (!res.ok) throw new Error(await res.text());
       } else {
-        const existing = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
-        localStorage.setItem("carwash_bookings", JSON.stringify([newBooking, ...existing]));
+        const existing = JSON.parse(localStorage.getItem('carwash_bookings') || '[]');
+        localStorage.setItem('carwash_bookings', JSON.stringify([newBooking, ...existing]));
       }
-
       setSubmittedBooking(newBooking);
-      // Обновляем занятые слоты сразу после успешной записи
       fetchBookedSlots(date);
-    } catch (err) {
-      alert("Не удалось отправить заявку: " + err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    } catch (err) { alert('Ошибка: ' + err.message); } finally { setIsSubmitting(false); }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-sky-500 selection:text-white">
-      {/* НАВИГАЦИЯ */}
-      <header className="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sky-500 flex items-center justify-center text-slate-950 font-bold">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-bold tracking-wide text-white block leading-none">
-                {siteConfig.brand.name}
-              </span>
-              <span className="text-xs text-slate-400">г. {siteConfig.brand.city}</span>
-            </div>
-          </div>
+  return h('div', { className: 'min-h-screen flex flex-col bg-[#090A0F] text-slate-100 relative overflow-x-hidden' },
+    h(motion.div, { style: { scaleX }, className: 'fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-sky-500 via-[#00E5FF] to-white origin-left z-50 shadow-[0_0_12px_#00E5FF]' }),
+    h('header', { className: 'sticky top-0 z-40 backdrop-blur-xl bg-[#090A0F]/80 border-b border-white/10' },
+      h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between' },
+        h('div', { className: 'flex items-center gap-3' },
+          h('div', { className: 'w-9 h-9 rounded-xl bg-gradient-to-br from-[#00E5FF] to-sky-600 flex items-center justify-center text-[#090A0F] shadow-[0_0_20px_rgba(0,229,255,0.4)]' }, h(Droplets, { className: 'w-5 h-5' })),
+          h('div', null,
+            h('span', { className: 'font-extrabold tracking-tight text-white text-base sm:text-lg block leading-none' }, siteConfig.brand.name),
+            h('span', { className: 'text-[11px] text-slate-400 tracking-wide' }, 'г. ' + siteConfig.brand.city)
+          )
+        ),
+        h('nav', { className: 'hidden md:flex items-center gap-7 text-sm font-medium text-slate-300' },
+          h('a', { href: '#services', className: 'hover:text-[#00E5FF] transition' }, 'Услуги и прайс'),
+          h('a', { href: '#booking', className: 'hover:text-[#00E5FF] transition' }, 'Онлайн-запись'),
+          h('a', { href: '#reviews', className: 'hover:text-[#00E5FF] transition' }, 'Отзывы'),
+          h('a', { href: '#contacts', className: 'hover:text-[#00E5FF] transition' }, 'Контакты')
+        ),
+        h('div', { className: 'flex items-center gap-2.5' },
+          h('a', { href: '#booking', className: 'btn-shimmer relative overflow-hidden bg-[#00E5FF] hover:bg-[#33ECFF] text-[#090A0F] text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition shadow-[0_0_20px_rgba(0,229,255,0.3)]' },
+            h('span', { className: 'shimmer-streak pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent -translate-x-full' }),
+            h('span', { className: 'relative z-10' }, 'Записаться')
+          ),
+          h(Link, { href: '/admin', title: 'Панель управления', className: 'p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition' }, h(Lock, { className: 'w-4 h-4' }))
+        )
+      )
+    ),
+    h('section', { className: 'relative overflow-hidden py-14 md:py-24 border-b border-white/10' },
+      h(motion.div, { style: { y: heroBgY, opacity: heroGlowOpacity }, className: 'pointer-events-none absolute inset-0 -z-10' },
+        h('div', { className: 'absolute inset-0 opacity-20', style: { backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)', backgroundSize: '48px 48px' } }),
+        h('div', { className: 'absolute -top-32 left-1/4 w-[500px] h-[500px] bg-[#00E5FF]/15 rounded-full blur-[140px]' })
+      ),
+      h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 items-center' },
+        h('div', { className: 'lg:col-span-7' },
+          h(motion.div, { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.65 }, className: 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[#00E5FF] text-xs font-medium mb-6' },
+            h(Sparkles, { className: 'w-3.5 h-3.5' }), 'Частные авто и корпоративные парки • г. ' + siteConfig.brand.city
+          ),
+          h(motion.h1, { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.8, delay: 0.1 }, className: 'text-4xl md:text-6xl font-black text-white tracking-[-0.03em] leading-tight mb-5' },
+            'Зеркальный блеск кузова ', h('span', { className: 'bg-gradient-to-r from-[#00E5FF] via-sky-300 to-slate-200 bg-clip-text text-transparent' }, 'без очередей')
+          ),
+          h(motion.p, { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.8, delay: 0.22 }, className: 'text-slate-400 text-base md:text-lg mb-9 leading-relaxed max-w-xl' },
+            siteConfig.brand.slogan + '. Деликатная европейская автохимия, турбосушка без единого развода и заезд в бокс точно по времени.'
+          ),
+          h('div', { className: 'flex flex-wrap gap-4 mb-12' },
+            h('a', { href: '#booking', className: 'btn-shimmer relative overflow-hidden inline-flex items-center gap-2 bg-[#00E5FF] hover:bg-[#33ECFF] text-[#090A0F] font-extrabold text-sm px-7 py-4 rounded-2xl transition shadow-[0_0_30px_rgba(0,229,255,0.35)]' },
+              h('span', { className: 'shimmer-streak pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent -translate-x-full' }),
+              h('span', { className: 'relative z-10 flex items-center gap-2' }, 'Записаться онлайн', h(ChevronRight, { className: 'w-4 h-4' }))
+            ),
+            h('a', { href: 'tel:' + siteConfig.contacts.phoneRaw, className: 'inline-flex items-center gap-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-sm px-6 py-4 rounded-2xl transition tabular-nums' },
+              h(Phone, { className: 'w-4 h-4 text-[#00E5FF]' }), siteConfig.contacts.phone
+            )
+          ),
+          h('div', { className: 'grid grid-cols-3 gap-4 pt-6 border-t border-white/10' },
+            h('div', { className: 'bg-white/5 border border-white/10 rounded-xl p-3.5' },
+              h('div', { className: 'flex items-center gap-1.5 text-white font-bold text-sm tabular-nums' }, h(Clock, { className: 'w-4 h-4 text-[#00E5FF]' }), ' от 20 мин'),
+              h('p', { className: 'text-xs text-slate-400 mt-1' }, 'Точный тайминг бокса')
+            ),
+            h('div', { className: 'bg-white/5 border border-white/10 rounded-xl p-3.5' },
+              h('div', { className: 'flex items-center gap-1.5 text-white font-bold text-sm' }, h(ShieldCheck, { className: 'w-4 h-4 text-[#00E5FF]' }), ' 100%'),
+              h('p', { className: 'text-xs text-slate-400 mt-1' }, 'Химия Koch-Chemie')
+            ),
+            h('div', { className: 'bg-white/5 border border-white/10 rounded-xl p-3.5' },
+              h('div', { className: 'flex items-center gap-1.5 text-white font-bold text-sm' }, h(Building2, { className: 'w-4 h-4 text-[#00E5FF]' }), ' B2B / УПД'),
+              h('p', { className: 'text-xs text-slate-400 mt-1' }, 'Договор для компаний')
+            )
+          )
+        ),
+        h('div', { className: 'lg:col-span-5 relative' },
+          h('div', { className: 'relative rounded-3xl overflow-hidden border border-white/15 shadow-[0_25px_70px_-15px_rgba(0,229,255,0.2)] aspect-[4/3]' },
+            h(SafeImage, { src: siteConfig.heroImage || 'https://unsplash.com', alt: 'Детейлинг мойка', className: 'w-full h-full object-cover' }),
+            h('div', { className: 'absolute inset-0 bg-gradient-to-t from-[#090A0F] via-transparent to-transparent' }),
+            h('div', { className: 'absolute bottom-4 left-4 right-4 bg-[#090A0F]/80 backdrop-blur-xl border border-white/10 rounded-2xl p-4 flex items-center gap-2.5 text-xs font-medium text-slate-200' },
+              h('span', { className: 'w-2.5 h-2.5 rounded-full bg-[#00E5FF] animate-pulse' }),
+              h('span', null, 'Онлайн-запись открыта • ' + siteConfig.brand.workingHours)
+            )
+          )
+        )
+      )
+    ),
 
-          <nav className="hidden md:flex items-center gap-6 text-sm text-slate-300">
-            <a href="#services" className="hover:text-sky-400 transition">Услуги и цены</a>
-            <a href="#booking" className="hover:text-sky-400 transition">Онлайн-запись</a>
-            <a href="#reviews" className="hover:text-sky-400 transition">Отзывы</a>
-            <a href="#contacts" className="hover:text-sky-400 transition">Контакты</a>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <a
-              href="#booking"
-              className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm px-4 py-2 rounded-xl transition"
-            >
-              Записаться
-            </a>
-            <Link
-              href="/admin"
-              title="Панель управления"
-              className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
-            >
-              <Lock className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* ГЛАВНЫЙ ЭКРАН */}
-      <section className="relative overflow-hidden py-14 md:py-24 border-b border-slate-900">
-        <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-10 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-medium mb-5">
-              <Sparkles className="w-3.5 h-3.5" />
-              Работаем с частными лицами и автопарками в г. {siteConfig.brand.city}
-            </div>
-            <h1 className="text-3xl md:text-5xl font-extrabold text-white leading-tight mb-4">
-              Идеальная чистота авто <span className="text-sky-400">без очередей</span> и ожидания
-            </h1>
-            <p className="text-slate-400 text-base md:text-lg mb-8 leading-relaxed">
-              {siteConfig.brand.slogan}. Бережная европейская автохимия, турбосушка без разводов и точный заезд по онлайн-записи.
-            </p>
-
-            <div className="flex flex-wrap gap-4 mb-10">
-              <a
-                href="#booking"
-                className="inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-6 py-3.5 rounded-xl transition shadow-lg shadow-sky-500/20"
-              >
-                Записаться за 30 секунд
-                <ChevronRight className="w-5 h-5" />
-              </a>
-              <a
-                href={`tel:${siteConfig.contacts.phoneRaw}`}
-                className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-medium px-6 py-3.5 rounded-xl transition"
-              >
-                <Phone className="w-4 h-4 text-sky-400" />
-                {siteConfig.contacts.phone}
-              </a>
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-800/80">
-              <div>
-                <div className="flex items-center gap-1.5 text-sky-400 font-bold text-lg">
-                  <Clock className="w-4 h-4" /> от 20 мин
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">Строго по таймингу</p>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5 text-sky-400 font-bold text-lg">
-                  <ShieldCheck className="w-4 h-4" /> 100%
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">Безопасная химия Koch</p>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5 text-sky-400 font-bold text-lg">
-                  <Building2 className="w-4 h-4" /> B2B / ЭСФ
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">Договор для компаний</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative">
-            <div className="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl aspect-[4/3]">
-              <SafeImage
-                src="https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1000&q=80"
-                alt="Автомойка в Алматы"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ПРАЙС-ЛИСТ */}
-      <section id="services" className="py-16 max-w-6xl mx-auto px-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
-          <div>
-            <h2 className="text-2xl md:text-3xl font-bold text-white">Услуги и прайс-лист</h2>
-            <p className="text-slate-400 mt-1">
-              Отметьте нужные услуги — мы сразу посчитаем итоговую стоимость и время работы.
-            </p>
-          </div>
-          <span className="text-sm text-sky-400 font-medium">
-            Выбрано услуг: {selectedIds.length}
-          </span>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {siteConfig.services.map((service) => {
-            const isSelected = selectedIds.includes(service.id);
-            return (
-              <div
-                key={service.id}
-                onClick={() => toggleService(service.id)}
-                className={`group cursor-pointer rounded-2xl border transition-all flex flex-col overflow-hidden ${
-                  isSelected
-                    ? "bg-slate-900 border-sky-500 ring-2 ring-sky-500/30"
-                    : "bg-slate-900/60 border-slate-800 hover:border-slate-700"
-                }`}
-              >
-                <div className="h-36 relative overflow-hidden">
-                  <SafeImage
-                    src={service.image}
-                    alt={service.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
-                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-950/80 text-slate-200 backdrop-blur-sm">
-                    {service.category}
-                  </span>
-                </div>
-
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-bold text-white text-base leading-snug mb-1.5">
-                      {service.title}
-                    </h3>
-                    <p className="text-xs text-slate-400 line-clamp-3 mb-4">
-                      {service.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-lg text-white">
-                        {service.price.toLocaleString()} {siteConfig.brand.currency}
-                      </span>
-                      <span className="block text-xs text-slate-400">
-                        ~ {service.durationMin} мин
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                        isSelected
-                          ? "bg-sky-500 text-slate-950"
-                          : "bg-slate-800 text-slate-200 group-hover:bg-slate-700"
-                      }`}
-                    >
-                      {isSelected ? "Выбрано ✓" : "+ Добавить"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ФОРМА ОНЛАЙН-ЗАПИСИ */}
-      <section id="booking" className="py-16 bg-slate-900/50 border-y border-slate-800/80">
-        <div className="max-w-4xl mx-auto px-4">
-          <div className="text-center mb-10">
-            <h2 className="text-2xl md:text-3xl font-bold text-white">Онлайн-запись на мойку</h2>
-            <p className="text-slate-400 mt-1">
-              Заполните 3 простых шага — администратор перезвонит для подтверждения бокса.
-            </p>
-          </div>
-
-          {submittedBooking ? (
-            <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="w-9 h-9" />
-              </div>
-              <h3 className="text-2xl font-bold text-white mb-2">
-                Заявка #{submittedBooking.id} принята!
-              </h3>
-              <p className="text-slate-300 max-w-md mx-auto mb-6">
-                Спасибо, <span className="font-semibold text-white">{submittedBooking.name}</span>!
-                Наш администратор позвонит вам по номеру{" "}
-                <span className="text-sky-400 font-medium">{submittedBooking.phone}</span> в течение 5 минут для согласования деталей записи.
-              </p>
-              <div className="bg-slate-950/70 rounded-xl p-4 max-w-md mx-auto text-sm text-left space-y-1.5 mb-6 border border-slate-800">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Дата и время:</span>
-                  <span className="font-medium text-white">{submittedBooking.date} в {submittedBooking.time}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Длительность:</span>
-                  <span className="text-white">~ {submittedBooking.totalDuration} мин</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Итоговая стоимость:</span>
-                  <span className="font-bold text-sky-400">
-                    {submittedBooking.totalPrice.toLocaleString()} {siteConfig.brand.currency}
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setSubmittedBooking(null)}
-                className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-6 py-2.5 rounded-xl transition"
-              >
-                Создать еще одну запись
-              </button>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleBookingSubmit}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 space-y-8 shadow-xl"
-            >
-              <div>
-                <label className="block text-sm font-semibold text-slate-300 mb-3">
-                  Тип клиента
-                </label>
-                <div className="grid grid-cols-2 gap-3 max-w-md">
-                  <button
-                    type="button"
-                    onClick={() => setClientType("private")}
-                    className={`py-2.5 px-4 rounded-xl text-sm font-medium border transition flex items-center justify-center gap-2 ${
-                      clientType === "private"
-                        ? "bg-sky-500/15 border-sky-500 text-sky-400"
-                        : "bg-slate-950 border-slate-800 text-slate-400"
-                    }`}
-                  >
-                    <User className="w-4 h-4" /> Частный клиент
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClientType("corporate")}
-                    className={`py-2.5 px-4 rounded-xl text-sm font-medium border transition flex items-center justify-center gap-2 ${
-                      clientType === "corporate"
-                        ? "bg-sky-500/15 border-sky-500 text-sky-400"
-                        : "bg-slate-950 border-slate-800 text-slate-400"
-                    }`}
-                  >
-                    <Building2 className="w-4 h-4" /> Юр. лицо / Автопарк
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-slate-300 mb-3">
-                  1. Выбранные услуги (можно отметить несколько)
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {siteConfig.services.map((s) => {
-                    const active = selectedIds.includes(s.id);
-                    return (
-                      <button
-                        type="button"
-                        key={s.id}
-                        onClick={() => toggleService(s.id)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-medium border transition ${
-                          active
-                            ? "bg-sky-500 text-slate-950 border-sky-500 font-semibold"
-                            : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
-                        }`}
-                      >
-                        {s.title} — {s.price.toLocaleString()} {siteConfig.brand.currency}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
-                    2. Выберите дату
-                  </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                    <input
-                      type="date"
-                      value={date}
-                      min={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      required
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-semibold text-slate-300">
-                      Доступное время
-                    </label>
-                    {loadingSlots && (
-                      <span className="inline-flex items-center gap-1 text-xs text-sky-400">
-                        <Loader2 className="w-3 h-3 animate-spin" /> Проверка слотов...
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto pr-1">
-                    {siteConfig.timeSlots.map((slot) => {
-                      const used = bookedCounts[slot] || 0;
-                      const isBooked = used >= baysCount;
-                      const isSelected = time === slot && !isBooked;
-
-                      return (
-                        <button
-                          type="button"
-                          key={slot}
-                          disabled={isBooked}
-                          onClick={() => setTime(slot)}
-                          title={isBooked ? "Это время уже занято" : "Свободно для записи"}
-                          className={`py-1.5 rounded-lg text-xs font-medium border transition ${
-                            isBooked
-                              ? "bg-slate-950/40 text-slate-600 border-slate-800/50 line-through cursor-not-allowed"
-                              : isSelected
-                              ? "bg-sky-500 text-slate-950 border-sky-500 font-bold"
-                              : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
-                          }`}
-                        >
-                          {slot}
-                        </button>
+    h('section', { id: 'services', className: 'py-16 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full' },
+      h('div', { className: 'flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4' },
+        h('div', null,
+          h('span', { className: 'text-xs font-bold uppercase tracking-widest text-[#00E5FF] block mb-2' }, 'Конфигуратор услуг'),
+          h('h2', { className: 'text-3xl md:text-4xl font-extrabold text-white tracking-[-0.02em]' }, 'Услуги и прайс-лист'),
+          h('p', { className: 'text-slate-400 text-sm mt-2' }, 'Нажмите на карточки для выбора — итоговая стоимость и время пересчитаются автоматически.')
+        ),
+        h('div', { className: 'inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 tabular-nums' },
+          'Выбрано услуг: ', h('span', { className: 'text-[#00E5FF] font-bold' }, selectedIds.length)
+        )
+      ),
+      h(motion.div, {
+        initial: 'hidden', whileInView: 'visible', viewport: { once: true, amount: 0.1 },
+        variants: { hidden: {}, visible: { transition: { staggerChildren: 0.07 } } },
+        className: 'grid sm:grid-cols-2 lg:grid-cols-4 gap-5'
+      },
+        siteConfig.services.map((service) =>
+          h(ServiceTiltCard, { key: service.id, service, isSelected: selectedIds.includes(service.id), onToggle: toggleService, currency: siteConfig.brand.currency })
+        )
+      )
+    ),
+    h('section', { id: 'booking', className: 'py-16 md:py-24 border-y border-white/10 relative' },
+      h('div', { className: 'max-w-4xl mx-auto px-4 sm:px-6 relative z-10' },
+        h('div', { className: 'text-center mb-10' },
+          h('span', { className: 'text-xs font-bold uppercase tracking-widest text-[#00E5FF] block mb-2' }, 'Бронирование бокса'),
+          h('h2', { className: 'text-3xl md:text-4xl font-extrabold text-white tracking-[-0.02em]' }, 'Онлайн-запись на мойку'),
+          h('p', { className: 'text-slate-400 text-sm mt-2' }, 'Выберите свободный слот — администратор перезвонит для подтверждения заезда.')
+        ),
+        h(AnimatePresence, { mode: 'wait' },
+          submittedBooking
+            ? h(motion.div, { key: 'success', initial: { opacity: 0, scale: 0.96 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0 }, className: 'bg-white/5 backdrop-blur-xl border border-[#00E5FF]/40 rounded-3xl p-8 text-center' },
+                h('div', { className: 'w-16 h-16 rounded-2xl bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/30 flex items-center justify-center mx-auto mb-5' }, h(CheckCircle2, { className: 'w-8 h-8' })),
+                h('h3', { className: 'text-2xl font-extrabold text-white mb-2' }, 'Заявка #' + submittedBooking.id + ' принята'),
+                h('p', { className: 'text-slate-300 text-sm max-w-md mx-auto mb-6' }, 'Спасибо, ' + submittedBooking.name + '! Администратор позвонит на номер ' + submittedBooking.phone + ' в течение 5 минут.'),
+                h('div', { className: 'bg-[#090A0F]/80 border border-white/10 rounded-2xl p-5 max-w-md mx-auto text-left text-xs space-y-2.5 mb-7 tabular-nums' },
+                  h('div', { className: 'flex justify-between' }, h('span', { className: 'text-slate-400' }, 'Дата и время:'), h('span', { className: 'text-white font-semibold' }, submittedBooking.date + ' в ' + submittedBooking.time)),
+                  h('div', { className: 'flex justify-between' }, h('span', { className: 'text-slate-400' }, 'Длительность:'), h('span', { className: 'text-white' }, '~ ' + submittedBooking.totalDuration + ' мин')),
+                  h('div', { className: 'flex justify-between pt-2 border-t border-white/10' }, h('span', { className: 'text-slate-400' }, 'Итого:'), h('span', { className: 'text-[#00E5FF] font-extrabold text-sm' }, submittedBooking.totalPrice.toLocaleString('ru-RU') + ' ' + siteConfig.brand.currency))
+                ),
+                h('button', { onClick: () => setSubmittedBooking(null), className: 'bg-[#00E5FF] hover:bg-[#33ECFF] text-[#090A0F] font-bold px-7 py-3 rounded-xl text-sm' }, 'Создать еще одну запись')
+              )
+            : h(motion.form, { key: 'form', initial: { opacity: 0 }, animate: { opacity: 1 }, onSubmit: handleBookingSubmit, className: 'bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 md:p-9 space-y-8' },
+                h('div', null,
+                  h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3' }, 'Формат обслуживания'),
+                  h('div', { className: 'grid grid-cols-2 gap-3' },
+                    h('button', { type: 'button', onClick: () => setClientType('private'), className: 'py-3 px-4 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-2 ' + (clientType === 'private' ? 'bg-[#00E5FF]/15 border-[#00E5FF] text-[#00E5FF]' : 'bg-[#090A0F]/60 border-white/10 text-slate-400') }, h(User, { className: 'w-4 h-4' }), ' Частный клиент'),
+                    h('button', { type: 'button', onClick: () => setClientType('corporate'), className: 'py-3 px-4 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-2 ' + (clientType === 'corporate' ? 'bg-[#00E5FF]/15 border-[#00E5FF] text-[#00E5FF]' : 'bg-[#090A0F]/60 border-white/10 text-slate-400') }, h(Building2, { className: 'w-4 h-4' }), ' Юр. лицо / Автопарк')
+                  )
+                ),
+                h('div', null,
+                  h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3' }, '01. Выбранные услуги'),
+                  h('div', { className: 'flex flex-wrap gap-2' },
+                    siteConfig.services.map((s) => {
+                      const active = selectedIds.includes(s.id);
+                      return h('button', { type: 'button', key: s.id, onClick: () => toggleService(s.id), className: 'px-3.5 py-2 rounded-xl text-xs font-semibold border transition tabular-nums ' + (active ? 'bg-[#00E5FF] text-[#090A0F] border-[#00E5FF]' : 'bg-[#090A0F]/70 text-slate-300 border-white/10') },
+                        s.title + ' — ' + s.price.toLocaleString('ru-RU') + ' ' + siteConfig.brand.currency
                       );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1.5">
-                    Зачеркнутые слоты уже забронированы другими клиентами.
-                  </p>
-                </div>
-              </div>
+                    })
+                  )
+                ),
 
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
-                    3. Ваше имя *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Например, Арман"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
-                    Номер телефона *
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="+7 (700) 000-00-00"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-                {clientType === "corporate" && (
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
-                      Название компании / БИН (для договора)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="ТОО «Пример»"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <span className="text-xs text-slate-400 block">
-                    Итого ({summary.chosen.length} усл. • ~{summary.totalDuration} мин):
-                  </span>
-                  <span className="text-2xl font-extrabold text-white">
-                    {summary.totalPrice.toLocaleString()} {siteConfig.brand.currency}
-                  </span>
-                </div>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !time}
-                  className="inline-flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition shadow-lg shadow-sky-500/20"
-                >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {isSubmitting ? "Отправка..." : "Подтвердить запись"}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </section>
-
-      {/* ОТЗЫВЫ */}
-      <section id="reviews" className="py-16 max-w-6xl mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-white mb-8">Отзывы клиентов</h2>
-        <div className="grid md:grid-cols-3 gap-6">
-          {siteConfig.reviews.map((rev) => (
-            <div
-              key={rev.id}
-              className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center gap-1 text-amber-400 mb-3">
-                  {Array.from({ length: rev.rating }).map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-400" />
-                  ))}
-                </div>
-                <p className="text-slate-300 text-sm leading-relaxed mb-4">«{rev.text}»</p>
-              </div>
-              <div className="pt-3 border-t border-slate-800">
-                <div className="font-semibold text-white text-sm">{rev.author}</div>
-                <div className="text-xs text-slate-400">{rev.car}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* КОНТАКТЫ И КАРТА */}
-      <footer id="contacts" className="bg-slate-900 border-t border-slate-800 py-14">
-        <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-10">
-          <div>
-            <h2 className="text-2xl font-bold text-white mb-4">
-              Ждем вас в г. {siteConfig.brand.city}
-            </h2>
-            <div className="space-y-3 text-sm text-slate-300 mb-6">
-              <p className="flex items-center gap-2.5">
-                <MapPin className="w-4 h-4 text-sky-400 shrink-0" />
-                {siteConfig.brand.address}
-              </p>
-              <p className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-sky-400 shrink-0" />
-                {siteConfig.brand.workingHours}
-              </p>
-              <p className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-sky-400 shrink-0" />
-                <a href={`tel:${siteConfig.contacts.phoneRaw}`} className="hover:text-sky-400">
-                  {siteConfig.contacts.phone}
-                </a>
-              </p>
-            </div>
-
-            <div className="mb-6">
-              <span className="text-xs uppercase tracking-wider text-slate-400 block mb-3">
-                Мы в мессенджерах и соцсетях
-              </span>
-              <div className="flex flex-wrap gap-3">
-                <a
-                  href={siteConfig.contacts.socials.telegram}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-sm font-medium transition"
-                >
-                  <Send className="w-4 h-4" /> Telegram
-                </a>
-                <a
-                  href={siteConfig.contacts.socials.max}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border border-indigo-500/30 text-sm font-medium transition"
-                >
-                  <MessageCircle className="w-4 h-4" /> MAX
-                </a>
-                <a
-                  href={siteConfig.contacts.socials.instagram}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 text-pink-400 border border-pink-500/30 text-sm font-medium transition"
-                >
-                  <Camera className="w-4 h-4" /> Instagram
-                </a>
-              </div>
-            </div>
-
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition"
-            >
-              <Lock className="w-3.5 h-3.5" /> Вход для сотрудников и владельца
-            </Link>
-          </div>
-
-          <div className="rounded-2xl overflow-hidden border border-slate-800 h-72 bg-slate-950">
-            <iframe
-              src={siteConfig.brand.mapEmbedUrl}
-              width="100%"
-              height="100%"
-              frameBorder="0"
-              title="Карта проезда"
-            />
-          </div>
-        </div>
-      </footer>
-    </div>
+                h('div', { className: 'grid md:grid-cols-2 gap-6' },
+                  h('div', null,
+                    h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2' }, '02. Дата заезда'),
+                    h('div', { className: 'relative' },
+                      h(Calendar, { className: 'w-4 h-4 text-[#00E5FF] absolute left-3.5 top-3.5' }),
+                      h('input', { type: 'date', value: date, min: date, onChange: (e) => setDate(e.target.value), required: true, className: 'w-full bg-[#090A0F]/80 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm text-white tabular-nums focus:outline-none focus:border-[#00E5FF]' })
+                    )
+                  ),
+                  h('div', null,
+                    h('div', { className: 'flex items-center justify-between mb-2' },
+                      h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400' }, 'Свободные слоты'),
+                      loadingSlots && h('span', { className: 'text-[11px] text-[#00E5FF] flex items-center gap-1' }, h(Loader2, { className: 'w-3 h-3 animate-spin' }), ' Обновление...')
+                    ),
+                    h('div', { className: 'grid grid-cols-3 sm:grid-cols-4 gap-2' },
+                      siteConfig.timeSlots.map((slot) => {
+                        const isBooked = (bookedCounts[slot] || 0) >= baysCount;
+                        const isSelected = time === slot && !isBooked;
+                        return h('button', { type: 'button', key: slot, disabled: isBooked, onClick: () => setTime(slot), className: 'py-2 rounded-lg text-xs font-semibold border tabular-nums transition ' + (isBooked ? 'bg-white/5 text-slate-600 border-white/5 line-through cursor-not-allowed' : isSelected ? 'bg-[#00E5FF] text-[#090A0F] border-[#00E5FF] font-bold' : 'bg-[#090A0F]/70 text-slate-300 border-white/10 hover:border-[#00E5FF]/50') }, slot);
+                      })
+                    )
+                  )
+                ),
+                h('div', { className: 'grid md:grid-cols-2 gap-4' },
+                  h('div', null,
+                    h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2' }, '03. Ваше имя *'),
+                    h('input', { type: 'text', placeholder: 'Например, Арман', value: name, onChange: (e) => setName(e.target.value), required: true, className: 'w-full bg-[#090A0F]/80 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#00E5FF]' })
+                  ),
+                  h('div', null,
+                    h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2' }, 'Номер телефона *'),
+                    h('input', { type: 'tel', placeholder: '+7 (900) 000-00-00', value: phone, onChange: (e) => setPhone(e.target.value), required: true, className: 'w-full bg-[#090A0F]/80 border border-white/10 rounded-xl px-4 py-3 text-sm text-white tabular-nums focus:outline-none focus:border-[#00E5FF]' })
+                  ),
+                  clientType === 'corporate' && h('div', { className: 'md:col-span-2' },
+                    h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2' }, 'Название компании / ИНН'),
+                    h('input', { type: 'text', placeholder: 'ООО «Пример»', value: companyName, onChange: (e) => setCompanyName(e.target.value), className: 'w-full bg-[#090A0F]/80 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#00E5FF]' })
+                  )
+                ),
+                h('div', { className: 'pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4' },
+                  h('div', null,
+                    h('div', { className: 'text-xs text-slate-400 tabular-nums' },
+                      'Выбрано услуг: ', h('strong', { className: 'text-white' }, summary.chosen.length),
+                      ' • Время: ', h('strong', { className: 'text-white' }, '~', h(AnimatedNumber, { value: summary.totalDuration }), ' мин')
+                    ),
+                    h('div', { className: 'text-3xl font-black text-white mt-1 tabular-nums tracking-tight' },
+                      h(AnimatedNumber, { value: summary.totalPrice }), ' ',
+                      h('span', { className: 'text-[#00E5FF]' }, siteConfig.brand.currency)
+                    )
+                  ),
+                  h('button', { type: 'submit', disabled: isSubmitting || !time, className: 'btn-shimmer relative overflow-hidden inline-flex items-center justify-center gap-2 bg-[#00E5FF] hover:bg-[#33ECFF] disabled:opacity-50 text-[#090A0F] font-extrabold text-sm px-8 py-4 rounded-xl transition' },
+                    h('span', { className: 'shimmer-streak pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/80 to-transparent -translate-x-full' }),
+                    h('span', { className: 'relative z-10 flex items-center gap-2' },
+                      isSubmitting && h(Loader2, { className: 'w-4 h-4 animate-spin' }),
+                      isSubmitting ? 'Бронируем...' : 'Подтвердить запись'
+                    )
+                  )
+                )
+              )
+        )
+      )
+    ),
+    h('section', { id: 'reviews', className: 'py-16 md:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full' },
+      h('span', { className: 'text-xs font-bold uppercase tracking-widest text-[#00E5FF] block mb-2' }, 'Репутация'),
+      h('h2', { className: 'text-3xl md:text-4xl font-extrabold text-white tracking-[-0.02em] mb-10' }, 'Отзывы клиентов'),
+      h('div', { className: 'grid md:grid-cols-3 gap-6' },
+        siteConfig.reviews.map((rev) =>
+          h('div', { key: rev.id, className: 'bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 flex flex-col justify-between' },
+            h('div', null,
+              h('div', { className: 'flex gap-1 text-[#00E5FF] mb-4' },
+                Array.from({ length: rev.rating }).map((_, i) => h(Star, { key: i, className: 'w-4 h-4 fill-[#00E5FF]' }))
+              ),
+              h('p', { className: 'text-sm text-slate-300 leading-relaxed mb-5' }, '«' + rev.text + '»')
+            ),
+            h('div', { className: 'pt-4 border-t border-white/10' },
+              h('div', { className: 'font-bold text-white text-sm' }, rev.author),
+              h('div', { className: 'text-xs text-slate-400 mt-0.5' }, rev.car)
+            )
+          )
+        )
+      )
+    ),
+    h('footer', { id: 'contacts', className: 'bg-[#06070B] border-t border-white/10 py-14 mt-auto' },
+      h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-12 gap-8 items-start' },
+        h('div', { className: 'md:col-span-5 space-y-4' },
+          h('span', { className: 'text-xs font-bold uppercase tracking-widest text-[#00E5FF] block' }, 'Локация и связь'),
+          h('h3', { className: 'text-2xl font-extrabold text-white tracking-tight' }, 'Ждем вас в г. ' + siteConfig.brand.city),
+          h('p', { className: 'text-sm text-slate-400 flex items-center gap-2' }, h(MapPin, { className: 'w-4 h-4 text-[#00E5FF] shrink-0' }), ' ', siteConfig.brand.address),
+          h('p', { className: 'text-sm text-slate-400 flex items-center gap-2 tabular-nums' }, h(Clock, { className: 'w-4 h-4 text-[#00E5FF] shrink-0' }), ' ', siteConfig.brand.workingHours),
+          h('div', { className: 'pt-3 flex flex-wrap gap-2.5' },
+            h('a', { href: (siteConfig.contacts.socials && siteConfig.contacts.socials.telegram) || siteConfig.contacts.telegram || '#', target: '_blank', rel: 'noreferrer', className: 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white' }, h(Send, { className: 'w-3.5 h-3.5 text-[#00E5FF]' }), ' Telegram'),
+            h('a', { href: (siteConfig.contacts.socials && siteConfig.contacts.socials.max) || siteConfig.contacts.max || '#', target: '_blank', rel: 'noreferrer', className: 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white' }, h(MessageCircle, { className: 'w-3.5 h-3.5 text-[#00E5FF]' }), ' MAX'),
+            h('a', { href: (siteConfig.contacts.socials && siteConfig.contacts.socials.instagram) || siteConfig.contacts.instagram || '#', target: '_blank', rel: 'noreferrer', className: 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white' }, h(Camera, { className: 'w-3.5 h-3.5 text-[#00E5FF]' }), ' Instagram')
+          )
+        ),
+        h('div', { className: 'md:col-span-7' },
+          h('div', { className: 'rounded-2xl overflow-hidden border border-white/10 h-64 bg-white/5' },
+            h('iframe', { src: siteConfig.brand.mapEmbedUrl || siteConfig.contacts.mapEmbedUrl, width: '100%', height: '100%', style: { border: 0 }, loading: 'lazy', title: 'Карта проезда' })
+          )
+        )
+      )
+    )
   );
 }

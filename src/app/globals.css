@@ -1,1 +1,12 @@
-@import "tailwindcss";
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes shimmer {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+.btn-shimmer:hover .shimmer-streak {
+  animation: shimmer 0.85s ease-in-out forwards;
+}
