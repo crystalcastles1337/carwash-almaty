@@ -6,7 +6,7 @@
     address: "г. Чита, ул. Ленина, 128 (Боксы 1–3)",
     workingHours: "Ежедневно с 08:00 до 22:00",
     currency: "₽",
-    baysCount: 2,
+    baysCount: 3,
     mapEmbedurl: "https://supabase.co"
   },
 

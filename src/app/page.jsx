@@ -114,8 +114,10 @@ export default function HomePage() {
     try {
       let rows = [];
       if (isSupabaseConfigured) {
-        const res = await fetch(siteConfig.supabase.url + '/rest/v1/bookings?date=eq.' + encodeURIComponent(selectedDate) + '&status=neq.cancelled&select=time', {
-          headers: { apikey: siteConfig.supabase.anonKey, Authorization: 'Bearer ' + siteConfig.supabase.anonKey },
+        const res = await fetch(siteConfig.supabase.url + '/rest/v1/rpc/get_busy_slots', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: siteConfig.supabase.anonKey, Authorization: 'Bearer ' + siteConfig.supabase.anonKey },
+          body: JSON.stringify({ target_date: selectedDate }),
         });
         if (res.ok) rows = await res.json();
       } else {
