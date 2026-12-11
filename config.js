@@ -1,4 +1,4 @@
-export const siteConfig = {
+﻿export const siteConfig = {
   brand: {
     name: "AQUA JET CHITA",
     city: "Чита",
@@ -7,12 +7,12 @@ export const siteConfig = {
     workingHours: "Ежедневно с 08:00 до 22:00",
     currency: "₽",
     baysCount: 2,
-    mapEmbedUrl: "https://yandex.ru"
+    mapEmbedurl: "https://supabase.co"
   },
 
   supabase: {
-    url: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
-    anonKey: "https://grtoenitrayndfqxesmj.supabase.co/rest/v1/"
+    url: "https://supabase.co",
+    anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN"
   },
 
   authUsers: [
@@ -135,3 +135,4 @@ export const siteConfig = {
     }
   ]
 };
+
