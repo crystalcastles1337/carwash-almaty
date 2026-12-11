@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   Droplets, Clock, ShieldCheck, CheckCircle2, Calendar,
-  Phone, MapPin, Star, Building2, Car, Sparkles,
+  Phone, User, MapPin, Star, Building2, Car, Sparkles,
   Send, MessageCircle, Camera, ChevronRight, Lock
 } from "lucide-react";
 import { siteConfig } from "../../config";
@@ -182,7 +182,7 @@ export default function HomePage() {
           <div className="relative">
             <div className="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl aspect-[4/3]">
               <SafeImage
-                src="https://images.unsplash.com/photo-1605152276897-4f618f831968?auto=format&fit=crop&w=1000&q=80"
+                src="https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1000&q=80"
                 alt="Автомойка в Алматы"
                 className="w-full h-full object-cover"
               />
@@ -223,25 +223,29 @@ export default function HomePage() {
                     alt={service.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />
-                  <span className="absolute top-3 left-3 bg-slate-950/80 backdrop-blur text-xs px-2.5 py-1 rounded-lg text-slate-200 border border-slate-700">
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-950/80 text-slate-200 backdrop-blur-sm">
                     {service.category}
                   </span>
                 </div>
 
                 <div className="p-4 flex-1 flex flex-col justify-between">
                   <div>
-                    <h3 className="font-bold text-white text-base mb-1.5">{service.title}</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                    <h3 className="font-bold text-white text-base leading-snug mb-1.5">
+                      {service.title}
+                    </h3>
+                    <p className="text-xs text-slate-400 line-clamp-3 mb-4">
                       {service.description}
                     </p>
                   </div>
 
                   <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
                     <div>
-                      <span className="text-lg font-extrabold text-white block">
+                      <span className="font-bold text-lg text-white">
                         {service.price.toLocaleString()} {siteConfig.brand.currency}
                       </span>
-                      <span className="text-xs text-slate-400">~ {service.durationMin} мин</span>
+                      <span className="block text-xs text-slate-400">
+                        ~ {service.durationMin} мин
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -261,18 +265,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="booking" className="py-16 bg-slate-900/40 border-y border-slate-900">
+      <section id="booking" className="py-16 bg-slate-900/50 border-y border-slate-800/80">
         <div className="max-w-4xl mx-auto px-4">
           <div className="text-center mb-10">
             <h2 className="text-2xl md:text-3xl font-bold text-white">Онлайн-запись на мойку</h2>
-            <p className="text-slate-400 mt-2">
+            <p className="text-slate-400 mt-1">
               Заполните 3 простых шага — администратор перезвонит для подтверждения бокса.
             </p>
           </div>
 
           {submittedBooking ? (
-            <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-8 text-center shadow-xl">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+            <div className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-8 text-center">
+              <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-9 h-9" />
               </div>
               <h3 className="text-2xl font-bold text-white mb-2">
@@ -281,19 +285,16 @@ export default function HomePage() {
               <p className="text-slate-300 max-w-md mx-auto mb-6">
                 Спасибо, <span className="font-semibold text-white">{submittedBooking.name}</span>!
                 Наш администратор позвонит вам по номеру{" "}
-                <span className="text-sky-400 font-semibold">{submittedBooking.phone}</span> в течение 5 минут для согласования деталей записи.
+                <span className="text-sky-400 font-medium">{submittedBooking.phone}</span> в течение 5 минут для согласования деталей записи.
               </p>
-
-              <div className="bg-slate-950/70 rounded-xl p-4 max-w-md mx-auto text-left text-sm space-y-2 mb-6 border border-slate-800">
+              <div className="bg-slate-950/70 rounded-xl p-4 max-w-md mx-auto text-sm text-left space-y-1.5 mb-6 border border-slate-800">
                 <div className="flex justify-between">
                   <span className="text-slate-400">Дата и время:</span>
-                  <span className="font-medium text-white">
-                    {submittedBooking.date} в {submittedBooking.time}
-                  </span>
+                  <span className="font-medium text-white">{submittedBooking.date} в {submittedBooking.time}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Длительность:</span>
-                  <span className="font-medium text-white">~ {submittedBooking.totalDuration} мин</span>
+                  <span className="text-white">~ {submittedBooking.totalDuration} мин</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Итоговая стоимость:</span>
@@ -302,7 +303,6 @@ export default function HomePage() {
                   </span>
                 </div>
               </div>
-
               <button
                 onClick={() => setSubmittedBooking(null)}
                 className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-6 py-2.5 rounded-xl transition"
@@ -313,13 +313,13 @@ export default function HomePage() {
           ) : (
             <form
               onSubmit={handleBookingSubmit}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-xl space-y-8"
+              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 space-y-8 shadow-xl"
             >
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
+                <label className="block text-sm font-semibold text-slate-300 mb-3">
                   Тип клиента
                 </label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 max-w-md">
                   <button
                     type="button"
                     onClick={() => setClientType("private")}
@@ -329,7 +329,7 @@ export default function HomePage() {
                         : "bg-slate-950 border-slate-800 text-slate-400"
                     }`}
                   >
-                    <Car className="w-4 h-4" /> Частный клиент
+                    <User className="w-4 h-4" /> Частный клиент
                   </button>
                   <button
                     type="button"
@@ -346,7 +346,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-3">
+                <label className="block text-sm font-semibold text-slate-300 mb-3">
                   1. Выбранные услуги (можно отметить несколько)
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -372,7 +372,7 @@ export default function HomePage() {
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">
                     2. Выберите дату
                   </label>
                   <div className="relative">
@@ -389,7 +389,7 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">
                     Доступное время
                   </label>
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-32 overflow-y-auto pr-1">
@@ -413,7 +413,7 @@ export default function HomePage() {
 
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">
                     3. Ваше имя *
                   </label>
                   <input
@@ -425,9 +425,8 @@ export default function HomePage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">
                     Номер телефона *
                   </label>
                   <input
@@ -439,10 +438,9 @@ export default function HomePage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"
                   />
                 </div>
-
                 {clientType === "corporate" && (
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-slate-300 mb-2">
                       Название компании / БИН (для договора)
                     </label>
                     <input
@@ -481,16 +479,21 @@ export default function HomePage() {
         <h2 className="text-2xl md:text-3xl font-bold text-white mb-8">Отзывы клиентов</h2>
         <div className="grid md:grid-cols-3 gap-6">
           {siteConfig.reviews.map((rev) => (
-            <div key={rev.id} className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6">
-              <div className="flex items-center gap-1 text-amber-400 mb-3">
-                {Array.from({ length: rev.rating }).map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-current" />
-                ))}
-              </div>
-              <p className="text-slate-300 text-sm leading-relaxed mb-4">«{rev.text}»</p>
+            <div
+              key={rev.id}
+              className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between"
+            >
               <div>
-                <div className="font-bold text-white text-sm">{rev.author}</div>
-                <div className="text-xs text-slate-500">{rev.car}</div>
+                <div className="flex items-center gap-1 text-amber-400 mb-3">
+                  {Array.from({ length: rev.rating }).map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-amber-400" />
+                  ))}
+                </div>
+                <p className="text-slate-300 text-sm leading-relaxed mb-4">«{rev.text}»</p>
+              </div>
+              <div className="pt-3 border-t border-slate-800">
+                <div className="font-semibold text-white text-sm">{rev.author}</div>
+                <div className="text-xs text-slate-400">{rev.car}</div>
               </div>
             </div>
           ))}
@@ -520,8 +523,8 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div>
-              <span className="text-xs uppercase tracking-wider text-slate-500 block mb-3">
+            <div className="mb-6">
+              <span className="text-xs uppercase tracking-wider text-slate-400 block mb-3">
                 Мы в мессенджерах и соцсетях
               </span>
               <div className="flex flex-wrap gap-3">
@@ -529,7 +532,7 @@ export default function HomePage() {
                   href={siteConfig.contacts.socials.telegram}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30 hover:bg-sky-500/25 text-sm font-medium transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-sm font-medium transition"
                 >
                   <Send className="w-4 h-4" /> Telegram
                 </a>
@@ -537,7 +540,7 @@ export default function HomePage() {
                   href={siteConfig.contacts.socials.max}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/25 text-sm font-medium transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border border-indigo-500/30 text-sm font-medium transition"
                 >
                   <MessageCircle className="w-4 h-4" /> MAX
                 </a>
@@ -545,21 +548,27 @@ export default function HomePage() {
                   href={siteConfig.contacts.socials.instagram}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500/15 text-pink-400 border border-pink-500/30 hover:bg-pink-500/25 text-sm font-medium transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 text-pink-400 border border-pink-500/30 text-sm font-medium transition"
                 >
                   <Camera className="w-4 h-4" /> Instagram
                 </a>
               </div>
             </div>
+
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition"
+            >
+              <Lock className="w-3.5 h-3.5" /> Вход для сотрудников и владельца
+            </Link>
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-slate-800 h-64 md:h-auto min-h-[250px] bg-slate-950">
+          <div className="rounded-2xl overflow-hidden border border-slate-800 h-72 bg-slate-950">
             <iframe
               src={siteConfig.brand.mapEmbedUrl}
               width="100%"
               height="100%"
-              style={{ border: 0 }}
-              loading="lazy"
+              frameBorder="0"
               title="Карта проезда"
             />
           </div>
