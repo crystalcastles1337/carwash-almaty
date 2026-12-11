@@ -1,8 +1,13 @@
 ﻿import "./globals.css";
 
 export const metadata = {
-  title: "AQUA JET CHITA — Премиальная автомойка и детейлинг",
-  description: "Технологичная онлайн-запись на автомойку в Чите без очередей",
+  title: "AQUA JET — Премиальная автомойка и детейлинг",
+  description: "Онлайн-запись на 3-фазную мойку, химчистку и полировку без очередей. Выберите удобное время и тип кузова за 30 секунд.",
+  openGraph: {
+    title: "AQUA JET — Премиальная автомойка и детейлинг",
+    description: "Онлайн-запись на автомойку без очередей. Расчёт стоимости по типу кузова.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }) {

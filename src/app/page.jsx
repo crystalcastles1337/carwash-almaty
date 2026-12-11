@@ -88,6 +88,8 @@ function ServiceTiltCard({ service, isSelected, onToggle, currency }) {
 export default function HomePage() {
   const [selectedIds, setSelectedIds] = useState(['complex-3phase']);
   const [clientType, setClientType] = useState('private');
+  const [carType, setCarType] = useState('sedan');
+  const CAR_TYPES = { sedan: { label: 'Седан', mult: 1 }, crossover: { label: 'Кроссовер', mult: 1.2 }, suv: { label: 'Внедорожник', mult: 1.4 } };
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [name, setName] = useState('');
@@ -139,10 +141,10 @@ export default function HomePage() {
     const chosen = siteConfig.services.filter((s) => selectedIds.includes(s.id));
     return {
       chosen,
-      totalPrice: chosen.reduce((sum, i) => sum + i.price, 0),
+      totalPrice: Math.round(chosen.reduce((sum, i) => sum + i.price, 0) * (CAR_TYPES[carType]?.mult || 1)),
       totalDuration: chosen.reduce((sum, i) => sum + i.durationMin, 0),
     };
-  }, [selectedIds]);
+  }, [selectedIds, carType]);
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
@@ -154,6 +156,7 @@ export default function HomePage() {
       id: 'BK-' + Math.floor(1000 + Math.random() * 9000),
       createdAt: new Date().toISOString(),
       clientType,
+      carType: CAR_TYPES[carType]?.label || 'Седан',
       companyName: clientType === 'corporate' ? companyName.trim() : '',
       name: name.trim(),
       phone: phone.trim(),
@@ -310,6 +313,19 @@ export default function HomePage() {
                   )
                 ),
                 h('div', null,
+                  h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3' }, 'Тип кузова'),
+                  h('div', { className: 'grid grid-cols-3 gap-2' },
+                    Object.entries(CAR_TYPES).map(([k, v]) =>
+                      h('button', {
+                        key: k,
+                        type: 'button',
+                        onClick: () => setCarType(k),
+                        className: 'py-2.5 px-2 rounded-xl text-xs font-bold border transition flex flex-col items-center gap-0.5 ' + (carType === k ? 'bg-[#00E5FF]/15 border-[#00E5FF] text-[#00E5FF]' : 'bg-[#090A0F]/60 border-white/10 text-slate-400')
+                      }, h('span', null, v.label), h('span', { className: 'text-[10px] opacity-75' }, v.mult === 1 ? 'Базовая цена' : '×' + v.mult))
+                    )
+                  )
+                ),
+                h('div', null,
                   h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3' }, '01. Выбранные услуги'),
                   h('div', { className: 'flex flex-wrap gap-2' },
                     siteConfig.services.map((s) => {
@@ -336,7 +352,11 @@ export default function HomePage() {
                     ),
                     h('div', { className: 'grid grid-cols-3 sm:grid-cols-4 gap-2' },
                       siteConfig.timeSlots.map((slot) => {
-                        const isBooked = (bookedCounts[slot] || 0) >= baysCount;
+                        const now = new Date();
+                        const todayStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+                        const [sh, sm] = slot.split(':').map(Number);
+                        const isPastToday = date === todayStr && (sh * 60 + sm) <= (now.getHours() * 60 + now.getMinutes() + 15);
+                        const isBooked = ((bookedCounts[slot] || 0) >= baysCount) || isPastToday;
                         const isSelected = time === slot && !isBooked;
                         return h('button', { type: 'button', key: slot, disabled: isBooked, onClick: () => setTime(slot), className: 'py-2 rounded-lg text-xs font-semibold border tabular-nums transition ' + (isBooked ? 'bg-white/5 text-slate-600 border-white/5 line-through cursor-not-allowed' : isSelected ? 'bg-[#00E5FF] text-[#090A0F] border-[#00E5FF] font-bold' : 'bg-[#090A0F]/70 text-slate-300 border-white/10 hover:border-[#00E5FF]/50') }, slot);
                       })

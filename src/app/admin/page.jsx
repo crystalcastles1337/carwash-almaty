@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
@@ -361,6 +361,11 @@ export default function AdminPage() {
                       <span className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${st.color}`}>
                         {st.label}
                       </span>
+                      {b.carType && (
+                        <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                          🚗 {b.carType}
+                        </span>
+                      )}
                       {b.clientType === "corporate" && (
                         <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
                           B2B: {b.companyName || "Юр. лицо"}
