@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Droplets, Clock, ShieldCheck, CheckCircle2, Calendar,
@@ -36,16 +36,76 @@ export default function HomePage() {
   const [selectedIds, setSelectedIds] = useState(["complex-3phase"]);
   const [clientType, setClientType] = useState("private");
   const [date, setDate] = useState("");
-  const [time, setTime] = useState(siteConfig.timeSlots[2]);
+  const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [companyName, setCompanyName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedBooking, setSubmittedBooking] = useState(null);
+
+  // Занятые слоты на выбранную дату: { "10:00": 1, ... }
+  const [bookedCounts, setBookedCounts] = useState({});
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
+  const baysCount = siteConfig.brand.baysCount || 1;
+  const isSupabaseConfigured =
+    siteConfig.supabase?.url &&
+    !siteConfig.supabase.url.includes("ВАШ_") &&
+    siteConfig.supabase?.anonKey &&
+    !siteConfig.supabase.anonKey.includes("ВАШ_");
 
   useEffect(() => {
     setDate(new Date().toISOString().split("T")[0]);
   }, []);
+
+  // Загрузка занятых записей на выбранную дату
+  const fetchBookedSlots = useCallback(async (selectedDate) => {
+    if (!selectedDate) return;
+    setLoadingSlots(true);
+    try {
+      let rows = [];
+      if (isSupabaseConfigured) {
+        const query = `date=eq.${encodeURIComponent(selectedDate)}&status=neq.cancelled&select=time`;
+        const res = await fetch(`${siteConfig.supabase.url}/rest/v1/bookings?${query}`, {
+          headers: {
+            apikey: siteConfig.supabase.anonKey,
+            Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          },
+        });
+        if (res.ok) {
+          rows = await res.json();
+        }
+      } else {
+        const local = JSON.parse(localStorage.getItem("carwash_bookings") || "[]");
+        rows = local.filter((b) => b.date === selectedDate && b.status !== "cancelled");
+      }
+
+      const counts = {};
+      rows.forEach((item) => {
+        if (item.time) {
+          counts[item.time] = (counts[item.time] || 0) + 1;
+        }
+      });
+      setBookedCounts(counts);
+
+      // Автоматически выбираем первый свободный слот, если текущий занят или не выбран
+      setTime((prevTime) => {
+        if (prevTime && (counts[prevTime] || 0) < baysCount) return prevTime;
+        const firstFree = siteConfig.timeSlots.find((s) => (counts[s] || 0) < baysCount);
+        return firstFree || "";
+      });
+    } catch (err) {
+      console.error("Ошибка загрузки расписания:", err);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [isSupabaseConfigured, baysCount]);
+
+  useEffect(() => {
+    if (date) {
+      fetchBookedSlots(date);
+    }
+  }, [date, fetchBookedSlots]);
 
   const toggleService = (id) => {
     setSelectedIds((prev) =>
@@ -63,9 +123,13 @@ export default function HomePage() {
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
     if (selectedIds.length === 0) return alert("Выберите хотя бы одну услугу.");
+    if (!time) return alert("На выбранную дату все слоты заняты или не выбрано время.");
+    if ((bookedCounts[time] || 0) >= baysCount) {
+      return alert("Это время только что заняли. Пожалуйста, выберите другой свободный слот.");
+    }
     if (!name.trim() || !phone.trim()) return alert("Укажите имя и телефон.");
 
-    setSubmitting(true);
+    setIsSubmitting(true);
 
     const newBooking = {
       id: "BK-" + Math.floor(1000 + Math.random() * 9000),
@@ -83,19 +147,13 @@ export default function HomePage() {
     };
 
     try {
-      const isSupabaseConfigured =
-        siteConfig.supabase?.url &&
-        !siteConfig.supabase.url.includes("ВАШ_PROJECT_ID") &&
-        siteConfig.supabase?.anonKey &&
-        !siteConfig.supabase.anonKey.includes("ВАШ_ANON");
-
       if (isSupabaseConfigured) {
         const res = await fetch(`${siteConfig.supabase.url}/rest/v1/bookings`, {
           method: "POST",
           headers: {
+            "Content-Type": "application/json",
             apikey: siteConfig.supabase.anonKey,
             Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
-            "Content-Type": "application/json",
             Prefer: "return=minimal",
           },
           body: JSON.stringify(newBooking),
@@ -111,15 +169,18 @@ export default function HomePage() {
       }
 
       setSubmittedBooking(newBooking);
+      // Обновляем занятые слоты сразу после успешной записи
+      fetchBookedSlots(date);
     } catch (err) {
       alert("Не удалось отправить заявку: " + err.message);
     } finally {
-      setSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-sky-500 selection:text-white">
+      {/* НАВИГАЦИЯ */}
       <header className="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -159,6 +220,7 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* ГЛАВНЫЙ ЭКРАН */}
       <section className="relative overflow-hidden py-14 md:py-24 border-b border-slate-900">
         <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-10 items-center">
           <div>
@@ -224,6 +286,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ПРАЙС-ЛИСТ */}
       <section id="services" className="py-16 max-w-6xl mx-auto px-4">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
           <div>
@@ -298,6 +361,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ФОРМА ОНЛАЙН-ЗАПИСИ */}
       <section id="booking" className="py-16 bg-slate-900/50 border-y border-slate-800/80">
         <div className="max-w-4xl mx-auto px-4">
           <div className="text-center mb-10">
@@ -422,25 +486,45 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
-                    Доступное время
-                  </label>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-32 overflow-y-auto pr-1">
-                    {siteConfig.timeSlots.map((slot) => (
-                      <button
-                        type="button"
-                        key={slot}
-                        onClick={() => setTime(slot)}
-                        className={`py-1.5 rounded-lg text-xs font-medium border transition ${
-                          time === slot
-                            ? "bg-sky-500 text-slate-950 border-sky-500 font-bold"
-                            : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-semibold text-slate-300">
+                      Доступное время
+                    </label>
+                    {loadingSlots && (
+                      <span className="inline-flex items-center gap-1 text-xs text-sky-400">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Проверка слотов...
+                      </span>
+                    )}
                   </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto pr-1">
+                    {siteConfig.timeSlots.map((slot) => {
+                      const used = bookedCounts[slot] || 0;
+                      const isBooked = used >= baysCount;
+                      const isSelected = time === slot && !isBooked;
+
+                      return (
+                        <button
+                          type="button"
+                          key={slot}
+                          disabled={isBooked}
+                          onClick={() => setTime(slot)}
+                          title={isBooked ? "Это время уже занято" : "Свободно для записи"}
+                          className={`py-1.5 rounded-lg text-xs font-medium border transition ${
+                            isBooked
+                              ? "bg-slate-950/40 text-slate-600 border-slate-800/50 line-through cursor-not-allowed"
+                              : isSelected
+                              ? "bg-sky-500 text-slate-950 border-sky-500 font-bold"
+                              : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    Зачеркнутые слоты уже забронированы другими клиентами.
+                  </p>
                 </div>
               </div>
 
@@ -498,11 +582,11 @@ export default function HomePage() {
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={isSubmitting || !time}
                   className="inline-flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition shadow-lg shadow-sky-500/20"
                 >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {submitting ? "Отправка..." : "Подтвердить запись"}
+                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmitting ? "Отправка..." : "Подтвердить запись"}
                 </button>
               </div>
             </form>
@@ -510,6 +594,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ОТЗЫВЫ */}
       <section id="reviews" className="py-16 max-w-6xl mx-auto px-4">
         <h2 className="text-2xl md:text-3xl font-bold text-white mb-8">Отзывы клиентов</h2>
         <div className="grid md:grid-cols-3 gap-6">
@@ -535,6 +620,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* КОНТАКТЫ И КАРТА */}
       <footer id="contacts" className="bg-slate-900 border-t border-slate-800 py-14">
         <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-10">
           <div>

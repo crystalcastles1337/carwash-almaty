@@ -1,5 +1,5 @@
 export const siteConfig = {
-  // Настройки облачной базы данных Supabase
+  // Данные облачной базы Supabase
   supabase: {
     url: "https://grtoenitrayndfqxesmj.supabase.co",
     anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
@@ -12,6 +12,8 @@ export const siteConfig = {
     address: "пр. Аль-Фараби, 77/8 (паркинг Esentai)",
     workingHours: "Ежедневно с 08:00 до 23:00",
     currency: "₸",
+    // Количество одновременно работающих боксов на автомойке (1 = на одно время записывается только 1 авто)
+    baysCount: 1,
     mapEmbedUrl:
       "https://yandex.ru/map-widget/v1/?ll=76.928610%2C43.218330&z=15&pt=76.928610,43.218330,pm2rdm",
   },
