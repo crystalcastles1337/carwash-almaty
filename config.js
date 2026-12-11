@@ -15,11 +15,6 @@
     anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
   },
 
-  authUsers: [
-    { login: "owner", password: "123", role: "owner", name: "Владелец автомойки" },
-    { login: "admin", password: "123", role: "admin", name: "Администратор смены" }
-  ],
-
   contacts: {
     phone: "+7 (3022) 55-44-33",
     phoneRaw: "+73022554433",

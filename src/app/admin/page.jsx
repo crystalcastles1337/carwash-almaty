@@ -7,6 +7,7 @@ import {
   LogOut, ArrowLeft, Shield, DollarSign, Calendar, Clock, RefreshCw
 } from "lucide-react";
 import { siteConfig } from "../../../config";
+const OWNER_EMAIL = "owner@aquajet.ru";
 
 const STATUS_MAP = {
   new: { label: "Новая (нужен звонок)", color: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
@@ -42,7 +43,7 @@ export default function AdminPage() {
           {
             headers: {
               apikey: siteConfig.supabase.anonKey,
-              Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+              Authorization: `Bearer ${user?.accessToken || siteConfig.supabase.anonKey}`,
             },
           }
         );
@@ -62,28 +63,38 @@ export default function AdminPage() {
   }, [isSupabaseConfigured]);
 
   useEffect(() => {
-    const savedUser = sessionStorage.getItem("carwash_admin_user");
+    const savedUser = sessionStorage.getItem("carwash_admin_session");
     if (savedUser) setUser(JSON.parse(savedUser));
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const found = siteConfig.authUsers.find(
-      (u) => u.login === loginInput.trim() && u.password === passInput
-    );
-    if (!found) {
-      setAuthError("Неверный логин или пароль");
-      return;
-    }
-    setUser(found);
-    sessionStorage.setItem("carwash_admin_user", JSON.stringify(found));
     setAuthError("");
+    try {
+      const res = await fetch(`${siteConfig.supabase.url}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: { apikey: siteConfig.supabase.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginInput.trim(), password: passInput }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.access_token) {
+        setAuthError("Неверный email или пароль");
+        return;
+      }
+      const email = data.user?.email || loginInput.trim();
+      const isOwner = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+      const found = { email, name: isOwner ? "Владелец" : "Админ", role: isOwner ? "owner" : "admin", accessToken: data.access_token };
+      setUser(found);
+      sessionStorage.setItem("carwash_admin_session", JSON.stringify(found));
+    } catch {
+      setAuthError("Ошибка сети");
+    }
   };
 
   const handleLogout = () => {
     setUser(null);
-    sessionStorage.removeItem("carwash_admin_user");
+    sessionStorage.removeItem("carwash_admin_session");
   };
 
   const updateStatus = async (id, newStatus) => {
@@ -95,7 +106,7 @@ export default function AdminPage() {
         method: "PATCH",
         headers: {
           apikey: siteConfig.supabase.anonKey,
-          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          Authorization: `Bearer ${user?.accessToken || siteConfig.supabase.anonKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ status: newStatus }),
@@ -117,7 +128,7 @@ export default function AdminPage() {
         method: "DELETE",
         headers: {
           apikey: siteConfig.supabase.anonKey,
-          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          Authorization: `Bearer ${user?.accessToken || siteConfig.supabase.anonKey}`,
         },
       });
     } else {
@@ -135,7 +146,7 @@ export default function AdminPage() {
         method: "PATCH",
         headers: {
           apikey: siteConfig.supabase.anonKey,
-          Authorization: `Bearer ${siteConfig.supabase.anonKey}`,
+          Authorization: `Bearer ${user?.accessToken || siteConfig.supabase.anonKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -193,7 +204,7 @@ export default function AdminPage() {
                 type="text"
                 value={loginInput}
                 onChange={(e) => setLoginInput(e.target.value)}
-                placeholder="owner или admin"
+                placeholder="owner@aquajet.ru"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-sky-500 focus:outline-none"
                 required
               />
@@ -221,9 +232,6 @@ export default function AdminPage() {
           </form>
 
           <div className="mt-6 pt-4 border-t border-slate-800 text-xs text-slate-500 space-y-1">
-            <p>Демо-доступ:</p>
-            <p>Владелец: <code className="text-slate-300">owner / 123</code></p>
-            <p>Админ: <code className="text-slate-300">admin / 123</code></p>
             <Link href="/" className="inline-flex items-center gap-1 text-sky-400 mt-2">
               <ArrowLeft className="w-3.5 h-3.5" /> На главную сайта
             </Link>
