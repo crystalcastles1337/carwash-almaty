@@ -12,7 +12,7 @@
 
   supabase: {
     url: "https://supabase.co",
-    anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN"
+    anonKey: "sb_publishable_Rl3cOJpVSE5vJ0r_Tf3pwg_tn6cYvgN",
   },
 
   authUsers: [
@@ -135,4 +135,5 @@
     }
   ]
 };
+
 
